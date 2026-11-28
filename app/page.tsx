@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -39,25 +39,49 @@ const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
    Small building blocks
    ========================================================= */
 
+/** Sets the delay of a CSS entrance animation (see globals.css). */
+const delay = (seconds: number) => ({ "--delay": `${seconds}s` }) as CSSProperties;
+
+/**
+ * Keeps content visible if scripts are slow or fail. Once the page is running in the browser,
+ * only blocks that are below the screen are hidden, and they appear as you scroll to them.
+ */
+function useReveal<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const inView = useInView(ref, { once: true, margin: "0px 0px -80px 0px" });
+  const [armed, setArmed] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    if (el.getBoundingClientRect().top > window.innerHeight) setArmed(true);
+  }, []);
+
+  return { ref, hidden: armed && !inView };
+}
+
 /** Fades and lifts its content into view the first time it scrolls on screen. */
 function Reveal({
   children,
-  delay = 0,
+  delay: wait = 0,
   y = 24,
+  x = 0,
   className,
 }: {
   children: ReactNode;
   delay?: number;
   y?: number;
+  x?: number;
   className?: string;
 }) {
+  const { ref, hidden } = useReveal<HTMLDivElement>();
   return (
     <motion.div
+      ref={ref}
       className={className}
-      initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.6, delay, ease: EASE }}
+      initial={false}
+      animate={hidden ? { opacity: 0, x, y } : { opacity: 1, x: 0, y: 0 }}
+      transition={{ duration: 0.6, delay: hidden ? 0 : wait, ease: EASE }}
     >
       {children}
     </motion.div>
@@ -77,23 +101,33 @@ function ScrollProgress() {
   );
 }
 
-/** Counts up to a number the first time it is seen. */
+/** Shows the real number. If it is below the screen, it counts up when you scroll to it. */
 function CountUp({ to }: { to: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, margin: "-40px" });
   const reduce = useReducedMotion();
-  const value = useMotionValue(reduce ? to : 0);
+  const value = useMotionValue(to);
+  const [armed, setArmed] = useState(false);
   const text = useTransform(value, (v) => Math.round(v).toLocaleString("en-GB"));
 
   useEffect(() => {
-    if (!inView) return;
+    const el = ref.current;
+    if (!el || reduce || typeof IntersectionObserver === "undefined") return;
+    if (el.getBoundingClientRect().top > window.innerHeight) {
+      value.set(0);
+      setArmed(true);
+    }
+  }, [reduce, value]);
+
+  useEffect(() => {
     if (reduce) {
       value.set(to);
       return;
     }
+    if (!armed || !inView) return;
     const controls = animate(value, to, { duration: 1.4, ease: "easeOut" });
     return () => controls.stop();
-  }, [inView, reduce, to, value]);
+  }, [armed, inView, reduce, to, value]);
 
   return <motion.span ref={ref}>{text}</motion.span>;
 }
@@ -261,7 +295,7 @@ function PhoneDemo() {
         >
           <div className="mx-auto h-5 w-24 rounded-b-2xl bg-ink" />
           <div className="h-[30rem] overflow-hidden rounded-[1.8rem] bg-white">
-            <AnimatePresence mode="wait">
+            <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={`${i}-${phase}`}
                 className="h-full"
@@ -283,8 +317,6 @@ function PhoneDemo() {
 
 function Hero() {
   const words = ["Let", "your", "customers", "check", "that", "your", "product", "is", "real."];
-  const reduce = useReducedMotion();
-
   return (
     <section className="relative overflow-hidden border-b border-line bg-white">
       {/* Soft dotted background and two slowly drifting glows */}
@@ -313,32 +345,28 @@ function Hero() {
 
       <div className="relative mx-auto grid w-full max-w-6xl gap-14 px-5 py-14 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-20">
         <div>
-          <motion.p
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1 text-xs font-semibold text-muted"
+          <p
+            style={delay(0)}
+            className="anim-fade-in inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1 text-xs font-semibold text-muted"
           >
             <span className="relative flex size-2">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-seal opacity-70" />
               <span className="relative inline-flex size-2 rounded-full bg-seal" />
             </span>
             Product verification for manufacturers and their customers
-          </motion.p>
+          </p>
 
           <h1 className="mt-6 font-serif text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.6rem]">
             {words.map((word, idx) => {
               const last = idx === words.length - 1;
               return (
                 <span key={idx} className={last ? "relative inline-block" : undefined}>
-                  <motion.span
-                    className={`inline-block ${last ? "text-seal" : ""}`}
-                    initial={{ opacity: 0, y: 18 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.55, delay: 0.1 + idx * 0.07, ease: EASE }}
+                  <span
+                    className={`anim-fade-up inline-block ${last ? "text-seal" : ""}`}
+                    style={delay(0.1 + idx * 0.07)}
                   >
                     {word}
-                  </motion.span>
+                  </span>
                   {last && (
                     <svg
                       aria-hidden="true"
@@ -346,15 +374,14 @@ function Hero() {
                       preserveAspectRatio="none"
                       className="absolute -bottom-1 left-0 h-2.5 w-full text-seal"
                     >
-                      <motion.path
+                      <path
                         d="M2 8 Q 30 2 60 7 T 118 6"
+                        pathLength={1}
+                        className="anim-draw"
                         fill="none"
                         stroke="currentColor"
                         strokeWidth="3"
                         strokeLinecap="round"
-                        initial={{ pathLength: reduce ? 1 : 0 }}
-                        animate={{ pathLength: 1 }}
-                        transition={{ delay: 1, duration: 0.7, ease: "easeOut" }}
                       />
                     </svg>
                   )}
@@ -364,22 +391,15 @@ function Hero() {
             })}
           </h1>
 
-          <motion.p
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.8, ease: EASE }}
-            className="mt-6 max-w-xl text-lg leading-relaxed text-muted"
+          <p
+            style={delay(0.8)}
+            className="anim-fade-up mt-6 max-w-xl text-lg leading-relaxed text-muted"
           >
             Veriq gives every product its own code. Customers enter or scan it and see in seconds
             whether it came from you.
-          </motion.p>
+          </p>
 
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.95, ease: EASE }}
-            className="mt-8 flex flex-col gap-3 sm:flex-row"
-          >
+          <div style={delay(0.95)} className="anim-fade-up mt-8 flex flex-col gap-3 sm:flex-row">
             <Link
               href="/signup"
               className="rounded-md bg-brand px-6 py-3 text-center text-base font-semibold text-white shadow-lg shadow-brand/25 transition-all hover:-translate-y-0.5 hover:bg-brand-dark active:translate-y-0"
@@ -392,29 +412,20 @@ function Hero() {
             >
               Verify a product
             </Link>
-          </motion.div>
+          </div>
 
-          <motion.ul
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.6, delay: 1.2 }}
-            className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted"
-          >
+          <ul style={delay(1.2)} className="anim-fade-in mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
             {["No account needed to check a product", "Scan a QR code or type a code", "Results in your language"].map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <Check className="size-4 text-seal" aria-hidden="true" /> {t}
               </li>
             ))}
-          </motion.ul>
+          </ul>
         </div>
 
-        <motion.div
-          initial={{ opacity: 0, x: 30 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.8, delay: 0.3, ease: EASE }}
-        >
+        <div style={delay(0.3)} className="anim-fade-up">
           <PhoneDemo />
-        </motion.div>
+        </div>
       </div>
     </section>
   );
@@ -524,15 +535,11 @@ function Step({ Icon, title, body, index }: (typeof steps)[number] & { index: nu
       >
         <Icon className="size-5" aria-hidden="true" />
       </span>
-      <motion.div
-        initial={{ opacity: 0, x: 24 }}
-        animate={seen ? { opacity: 1, x: 0 } : undefined}
-        transition={{ duration: 0.6, ease: EASE }}
-      >
+      <Reveal x={24} y={0}>
         <p className="text-sm font-semibold text-muted">Step {index + 1}</p>
         <h3 className="mt-1 text-xl font-semibold">{title}</h3>
         <p className="mt-2 max-w-lg leading-relaxed text-muted">{body}</p>
-      </motion.div>
+      </Reveal>
     </li>
   );
 }
@@ -678,7 +685,7 @@ function VerifyDemo() {
       </div>
 
       <div aria-live="polite" className="mt-5 min-h-[7.5rem]">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
           {result && status && (
             <motion.div
               key={status}
@@ -777,6 +784,16 @@ function Photo({ photo }: { photo: (typeof photos)[Tab] }) {
         sizes="(min-width: 1152px) 540px, (min-width: 768px) 45vw, 100vw"
         className="aspect-[3/2] w-full rounded-xl object-cover"
       />
+      <figcaption className="mt-2 text-xs text-muted">
+        Photo by{" "}
+        <a href={photo.href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+          {photo.credit}
+        </a>{" "}
+        on{" "}
+        <a href="https://unsplash.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+          Unsplash
+        </a>
+      </figcaption>
     </figure>
   );
 }
@@ -816,7 +833,7 @@ function Audience() {
           ))}
         </div>
 
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={tab}
             role="tabpanel"
@@ -913,7 +930,7 @@ function Languages() {
 
       <Reveal delay={0.15}>
         <div className="rounded-2xl border border-line bg-white p-6 shadow-xl shadow-ink/5 sm:p-8">
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={lang}
               lang={lang}

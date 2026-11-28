@@ -89,41 +89,9 @@ Veriq keeps the answer simple. One code, one check, one clear result, in English
 
 ![Landing page](docs/screenshots/landing-page.png)
 
-**Customer verification: a genuine result**
-
-![Genuine result](docs/screenshots/verify-genuine.png)
-
-**Customer verification: a result in Yoruba**
-
-![Result in Yoruba](docs/screenshots/verify-yoruba.png)
-
-**Company application (onboarding)**
-
-![Company application](docs/screenshots/onboarding.png)
-
-**Admin: reviewing an application**
-
-![Admin review](docs/screenshots/admin-review.png)
-
-**Manufacturer dashboard: overview**
-
-![Dashboard overview](docs/screenshots/dashboard-overview.png)
-
-**Manufacturer dashboard: generating codes**
-
-![Generate codes](docs/screenshots/generate-codes.png)
-
-**Manufacturer dashboard: codes list**
-
-![Codes list](docs/screenshots/codes-list.png)
-
-**Settings: share link and website checker**
-
-![Settings](docs/screenshots/settings-embed.png)
-
 ## Live demo
 
-**Live site:** https://YOUR-SITE.vercel.app *(replace with your link)*
+**Live site:** https://veriq-wine.vercel.app
 
 **Source code:** https://github.com/abdulmalik-codeWithFaith/Veriq
 

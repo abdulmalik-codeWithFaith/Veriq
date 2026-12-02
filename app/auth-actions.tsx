@@ -1,11 +1,43 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getViewer } from "@/lib/auth/session";
+import { usePathname } from "next/navigation";
 import { LogoutButton } from "./logout-button";
 
+type Viewer = { role: "admin" | "company"; email: string } | null;
+
+/**
+ * Asks the server who is logged in AFTER the page has loaded, so public pages can be served as
+ * ready-made static files. Until the answer arrives (or if it never does), the logged-out links show.
+ */
+function useViewer(): Viewer {
+  const pathname = usePathname();
+  const [viewer, setViewer] = useState<Viewer>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { viewer?: Viewer } | null) => {
+        if (!cancelled) setViewer(data?.viewer ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setViewer(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]); // asks again whenever the person moves to another page, for example after logging in
+
+  return viewer;
+}
+
 /** The right side of the header. It changes depending on whether someone is logged in. */
-export async function AuthActions({ variant }: { variant: "desktop" | "mobile" }) {
-  const viewer = await getViewer();
-  const home = viewer?.role === "admin" ? { href: "/admin", label: "Admin" } : { href: "/dashboard", label: "Dashboard" };
+export function AuthActions({ variant }: { variant: "desktop" | "mobile" }) {
+  const viewer = useViewer();
+  const home =
+    viewer?.role === "admin" ? { href: "/admin", label: "Admin" } : { href: "/dashboard", label: "Dashboard" };
 
   if (variant === "desktop") {
     return (

@@ -162,7 +162,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${publicSans.variable} ${sourceSerif.variable}`}>
-      <body className="flex min-h-screen flex-col">
+      <body data-commit={process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local"} className="flex min-h-screen flex-col">
         <a
           data-site-chrome
           href="#main"

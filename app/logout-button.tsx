@@ -1,10 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 export function LogoutButton({ className }: { className?: string }) {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
 
   async function logout() {
@@ -12,8 +10,8 @@ export function LogoutButton({ className }: { className?: string }) {
     try {
       await fetch("/api/session", { method: "DELETE" });
     } finally {
-      router.push("/");
-      router.refresh(); // so the header shows the logged-out links
+      // A full reload, so the header and every page forget the old login.
+      window.location.assign("/");
     }
   }
 
